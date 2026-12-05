@@ -1,29 +1,28 @@
-name: Build NEXUS APK
+name: Build Nova Core PC APK
 
 'on':
   push:
     branches:
       - main
     paths:
-      - "NEXUS_runtime_proprio_04-12-2026.zip"
+      - "novacore-pc-*.zip"
       - ".github/workflows/build-apk.yml"
   workflow_dispatch: {}
 permissions:
   contents: read
 
 concurrency:
-  group: nexus-apk-${{ github.ref }}
+  group: nova-core-pc-apk-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build:
-    name: Compile APK from the repository ZIP
+    name: Compile Nova Core PC APK from the repository ZIP
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
     env:
-      SOURCE_ZIP: NEXUS_runtime_proprio_04-12-2026.zip
-      SOURCE_DIR: /tmp/nexus-source
+      SOURCE_DIR: /tmp/novacore-source
 
     steps:
       - name: Checkout repository
@@ -34,8 +33,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -f "$SOURCE_ZIP" || { echo "::error::Source ZIP not found: $SOURCE_ZIP"; exit 1; }
-          echo "SOURCE_ZIP=$SOURCE_ZIP"
+          mapfile -t SOURCE_ZIPS < <(find "$GITHUB_WORKSPACE" -maxdepth 1 -type f -name 'novacore-pc-*.zip' -printf '%f\n' | sort)
+          if [ "${#SOURCE_ZIPS[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one novacore-pc-*.zip archive in the repository root; found ${#SOURCE_ZIPS[@]}."
+            printf '%s\n' "${SOURCE_ZIPS[@]}"
+            exit 1
+          fi
+          SOURCE_ZIP="${SOURCE_ZIPS[0]}"
+          echo "SOURCE_ZIP=$SOURCE_ZIP" >> "$GITHUB_ENV"
+          echo "Using source archive: $SOURCE_ZIP"
           sha256sum "$SOURCE_ZIP" | tee source-zip-sha256.txt
           unzip -t "$SOURCE_ZIP"
           rm -rf "$SOURCE_DIR"
@@ -193,7 +199,7 @@ jobs:
           INDEX=0
           for APK in "${APKS[@]}"; do
             INDEX=$((INDEX + 1))
-            cp "$APK" "build-artifacts/NEXUS-debug-${INDEX}.apk"
+            cp "$APK" "build-artifacts/NovaCore-PC-debug-${INDEX}.apk"
             echo "APK: $APK"
             sha256sum "build-artifacts/NEXUS-debug-${INDEX}.apk"
           done
@@ -216,7 +222,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NEXUS-APK-${{ github.run_number }}
+          name: NovaCore-PC-APK-${{ github.run_number }}
           path: build-artifacts/
           if-no-files-found: error
           retention-days: 30
