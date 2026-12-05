@@ -201,7 +201,7 @@ jobs:
             INDEX=$((INDEX + 1))
             cp "$APK" "build-artifacts/NovaCore-PC-debug-${INDEX}.apk"
             echo "APK: $APK"
-            sha256sum "build-artifacts/NEXUS-debug-${INDEX}.apk"
+            sha256sum "build-artifacts/NovaCore-PC-debug-${INDEX}.apk"
           done
 
           cp source-zip-sha256.txt build-artifacts/
