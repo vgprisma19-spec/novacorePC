@@ -63,7 +63,7 @@ jobs:
           chmod +x "$WRAPPER"
           echo "gradle_dir=$GRADLE_DIR" >> "$GITHUB_OUTPUT"
           echo "Gradle project root: $GRADLE_DIR"
-          if ! find "$GRADLE_DIR" -type f \\( -name 'build.gradle' -o -name 'build.gradle.kts' \\) -print -quit | grep -q .; then
+          if ! find "$GRADLE_DIR" -type f \( -name 'build.gradle' -o -name 'build.gradle.kts' \) -print -quit | grep -q .; then
             echo "::error::Gradle wrapper exists, but no Gradle build script was found near it."
             exit 1
           fi
