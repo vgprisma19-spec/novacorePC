@@ -68,7 +68,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 - "$GITHUB_WORKSPACE/.github/patches/novacore-dynamic-dll.patch.gz" "$SOURCE_DIR" <<'PY'
+          python3 - "$GITHUB_WORKSPACE/.github/patches/novacore-dynamic-dll.patch.gz" "${{ steps.source.outputs.gradle_dir }}" <<'PY'
           import gzip
           import pathlib
           import subprocess
