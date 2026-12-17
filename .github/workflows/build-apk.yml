@@ -139,19 +139,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          SIGNING_FILE="$SOURCE_DIR/app/build.gradle.kts"
+          PROJECT_DIR="${{ steps.source.outputs.gradle_dir }}"
+          SIGNING_FILE="$PROJECT_DIR/app/build.gradle.kts"
           if [ -f "$SIGNING_FILE" ]; then
             echo "--- Debug signing configuration from the ZIP ---"
             grep -n -B 4 -A 14 -E 'debugConfig|signingConfigs|storeFile|storePassword|keyAlias|keyPassword' "$SIGNING_FILE" || true
           fi
           keytool -genkeypair -noprompt -v \
-            -keystore "$SOURCE_DIR/debug.keystore" \
+            -keystore "$PROJECT_DIR/debug.keystore" \
             -storepass android \
             -alias androiddebugkey \
             -keypass android \
             -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
-          test -s "$SOURCE_DIR/debug.keystore"
+          test -s "$PROJECT_DIR/debug.keystore"
 
       - name: Diagnose native JIT Kotlin symbol
         shell: bash
