@@ -5,7 +5,7 @@ name: Build Nova Core PC APK
     branches:
       - main
     paths:
-      - "novacore-pc-*.zip"
+      - "*.zip"
       - ".github/workflows/build-apk.yml"
   workflow_dispatch: {}
 permissions:
@@ -33,7 +33,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mapfile -t SOURCE_ZIPS < <(find "$GITHUB_WORKSPACE" -maxdepth 1 -type f -name 'novacore-pc-*.zip' -printf '%f\n' | sort)
+          mapfile -t SOURCE_ZIPS < <(find "$GITHUB_WORKSPACE" -maxdepth 1 -type f -iname '*.zip' -printf '%f\n' | sort)
           if [ "${#SOURCE_ZIPS[@]}" -ne 1 ]; then
             echo "::error::Expected exactly one novacore-pc-*.zip archive in the repository root; found ${#SOURCE_ZIPS[@]}."
             printf '%s\n' "${SOURCE_ZIPS[@]}"
