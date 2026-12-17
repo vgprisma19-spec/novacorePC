@@ -64,6 +64,40 @@ jobs:
           echo "gradle_dir=$GRADLE_DIR" >> "$GITHUB_OUTPUT"
           echo "Gradle project root: $GRADLE_DIR"
 
+      - name: Apply NovaCore dynamic DLL loader patchset
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$GITHUB_WORKSPACE/.github/patches/novacore-dynamic-dll.patch.gz" "$SOURCE_DIR" <<'PY'
+          import gzip
+          import pathlib
+          import subprocess
+          import sys
+
+          patch_file = pathlib.Path(sys.argv[1])
+          source_dir = pathlib.Path(sys.argv[2])
+          patch_bytes = gzip.decompress(patch_file.read_bytes())
+          result = subprocess.run(
+              ["patch", "--batch", "--forward", "-p1", "-d", str(source_dir)],
+              input=patch_bytes,
+              stdout=subprocess.PIPE,
+              stderr=subprocess.STDOUT,
+          )
+          print(result.stdout.decode("utf-8", errors="replace"))
+          if result.returncode != 0:
+              raise SystemExit("NovaCore runtime patchset could not be applied cleanly.")
+          required = [
+              source_dir / "app/src/main/java/com/example/engine/PeLoader.kt",
+              source_dir / "app/src/main/java/com/example/engine/Win32ApiBridge.kt",
+              source_dir / "app/src/main/java/com/example/engine/NovaCoreX64Vm.kt",
+              source_dir / "app/src/test/java/com/example/NovaCoreExecutableGateTest.kt",
+          ]
+          for path in required:
+              if not path.is_file():
+                  raise SystemExit(f"Patched source file missing: {path}")
+          print("Dynamic DLL loader patchset applied to the extracted repository ZIP.")
+          PY
+
           if ! find "$GRADLE_DIR" -type f \( -name 'build.gradle' -o -name 'build.gradle.kts' \) -print -quit | grep -q .; then
             echo "::error::Gradle wrapper exists, but no Gradle build script was found near it."
             exit 1
@@ -209,6 +243,10 @@ jobs:
           done
 
           cp source-zip-sha256.txt build-artifacts/
+          # Publish the exact updated source tree after patch application for review/reuse.
+          (cd "$SOURCE_DIR" && zip -q -r "$GITHUB_WORKSPACE/build-artifacts/NovaCore_PC_Execucao_EXE_DLL_Gates.zip" . -x '*/build/*' '*/.gradle/*')
+          cp "$GITHUB_WORKSPACE/.github/patches/novacore-dynamic-dll.patch.gz" build-artifacts/
+          sha256sum "build-artifacts/NovaCore_PC_Execucao_EXE_DLL_Gates.zip" > build-artifacts/patched-source-sha256.txt
           {
             echo "Repository: ${GITHUB_REPOSITORY}"
             echo "Commit: ${GITHUB_SHA}"
