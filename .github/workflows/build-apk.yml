@@ -191,6 +191,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build-artifacts
+          # Preserve the exact uploaded source archive alongside the APK so the
+          # artifact can be audited and tied to the source hash used by this run.
+          cp "$GITHUB_WORKSPACE/$SOURCE_ZIP" "build-artifacts/source-input.zip"
           mapfile -t APKS < <(find "$SOURCE_DIR" -type f -path '*/build/outputs/apk/*/*.apk' -print)
           if [ "${#APKS[@]}" -eq 0 ]; then
             echo "::error::Gradle finished, but no debug APK was found."
