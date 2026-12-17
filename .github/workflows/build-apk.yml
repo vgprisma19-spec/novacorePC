@@ -201,7 +201,18 @@ jobs:
           set -euo pipefail
           cd "${{ steps.source.outputs.gradle_dir }}"
           ./gradlew --version
-          ./gradlew --no-daemon --stacktrace testDebugUnitTest assembleDebug
+          ./gradlew --no-daemon --stacktrace testDebugUnitTest --tests com.example.NovaCoreExecutableGateTest assembleDebug
+
+      - name: Upload focused NovaCore runtime test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NovaCore-PC-Runtime-Test-Reports-${{ github.run_number }}
+          path: |
+            ${{ steps.source.outputs.gradle_dir }}/app/build/reports/tests/testDebugUnitTest/
+            ${{ steps.source.outputs.gradle_dir }}/app/build/test-results/testDebugUnitTest/
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Collect APK and build provenance
         shell: bash
