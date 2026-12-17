@@ -1,0 +1,39 @@
+name: NovaCore source audit bundle
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "*.zip"
+      - ".github/workflows/source-audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  package-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact repository revision
+        uses: actions/checkout@v4
+      - name: Verify source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t zips < <(find "$GITHUB_WORKSPACE" -maxdepth 1 -type f -iname '*.zip' -printf '%f\n' | sort)
+          if [ "${#zips[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one source ZIP, found ${#zips[@]}."
+            printf '%s\n' "${zips[@]}"
+            exit 1
+          fi
+          unzip -t "$GITHUB_WORKSPACE/${zips[0]}"
+          sha256sum "$GITHUB_WORKSPACE/${zips[0]}" | tee source-sha256.txt
+      - name: Upload source ZIP for audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: NovaCore-PC-Source-Audit
+          path: |
+            *.zip
+            source-sha256.txt
+          if-no-files-found: error
+          retention-days: 7
