@@ -63,45 +63,28 @@ jobs:
           chmod +x "$WRAPPER"
           echo "gradle_dir=$GRADLE_DIR" >> "$GITHUB_OUTPUT"
           echo "Gradle project root: $GRADLE_DIR"
+          if ! find "$GRADLE_DIR" -type f \\( -name 'build.gradle' -o -name 'build.gradle.kts' \\) -print -quit | grep -q .; then
+            echo "::error::Gradle wrapper exists, but no Gradle build script was found near it."
+            exit 1
+          fi
 
       - name: Apply NovaCore dynamic DLL loader patchset
         shell: bash
         run: |
           set -euo pipefail
-          python3 - "$GITHUB_WORKSPACE/.github/patches/novacore-dynamic-dll.patch.gz" "${{ steps.source.outputs.gradle_dir }}" <<'PY'
-          import gzip
-          import pathlib
-          import subprocess
-          import sys
-
-          patch_file = pathlib.Path(sys.argv[1])
-          source_dir = pathlib.Path(sys.argv[2])
-          patch_bytes = gzip.decompress(patch_file.read_bytes())
-          result = subprocess.run(
-              ["patch", "--batch", "--forward", "-p1", "-d", str(source_dir)],
-              input=patch_bytes,
-              stdout=subprocess.PIPE,
-              stderr=subprocess.STDOUT,
-          )
-          print(result.stdout.decode("utf-8", errors="replace"))
-          if result.returncode != 0:
-              raise SystemExit("NovaCore runtime patchset could not be applied cleanly.")
-          required = [
-              source_dir / "app/src/main/java/com/example/engine/PeLoader.kt",
-              source_dir / "app/src/main/java/com/example/engine/Win32ApiBridge.kt",
-              source_dir / "app/src/main/java/com/example/engine/NovaCoreX64Vm.kt",
-              source_dir / "app/src/test/java/com/example/NovaCoreExecutableGateTest.kt",
-          ]
-          for path in required:
-              if not path.is_file():
-                  raise SystemExit(f"Patched source file missing: {path}")
-          print("Dynamic DLL loader patchset applied to the extracted repository ZIP.")
-          PY
-
-          if ! find "$GRADLE_DIR" -type f \( -name 'build.gradle' -o -name 'build.gradle.kts' \) -print -quit | grep -q .; then
-            echo "::error::Gradle wrapper exists, but no Gradle build script was found near it."
-            exit 1
-          fi
+          PATCH_FILE="$RUNNER_TEMP/novacore-dynamic-dll.patch.gz"
+          cat "$GITHUB_WORKSPACE"/.github/patches/parts/*.bin > "$PATCH_FILE"
+          echo "Reconstructed patch archive size: $(stat -c '%s' "$PATCH_FILE") bytes"
+          gzip -t "$PATCH_FILE"
+          gzip -dc "$PATCH_FILE" | patch --batch --forward -p1 -d "${{ steps.source.outputs.gradle_dir }}"
+          echo "Dynamic DLL loader patchset applied to the extracted source ZIP."
+          for file in \
+            app/src/main/java/com/example/engine/PeLoader.kt \
+            app/src/main/java/com/example/engine/Win32ApiBridge.kt \
+            app/src/main/java/com/example/engine/NovaCoreX64Vm.kt \
+            app/src/test/java/com/example/NovaCoreExecutableGateTest.kt; do
+            test -s "${{ steps.source.outputs.gradle_dir }}/$file"
+          done
 
       - name: Ensure Gradle Plugin Portal is available
         shell: bash
@@ -218,7 +201,7 @@ jobs:
           set -euo pipefail
           cd "${{ steps.source.outputs.gradle_dir }}"
           ./gradlew --version
-          ./gradlew --no-daemon --stacktrace assembleDebug
+          ./gradlew --no-daemon --stacktrace testDebugUnitTest assembleDebug
 
       - name: Collect APK and build provenance
         shell: bash
@@ -245,7 +228,8 @@ jobs:
           cp source-zip-sha256.txt build-artifacts/
           # Publish the exact updated source tree after patch application for review/reuse.
           (cd "$SOURCE_DIR" && zip -q -r "$GITHUB_WORKSPACE/build-artifacts/NovaCore_PC_Execucao_EXE_DLL_Gates.zip" . -x '*/build/*' '*/.gradle/*')
-          cp "$GITHUB_WORKSPACE/.github/patches/novacore-dynamic-dll.patch.gz" build-artifacts/
+          cat "$GITHUB_WORKSPACE"/.github/patches/parts/*.bin > build-artifacts/novacore-dynamic-dll.patch.gz
+          gzip -t build-artifacts/novacore-dynamic-dll.patch.gz
           sha256sum "build-artifacts/NovaCore_PC_Execucao_EXE_DLL_Gates.zip" > build-artifacts/patched-source-sha256.txt
           {
             echo "Repository: ${GITHUB_REPOSITORY}"
